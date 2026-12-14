@@ -1,0 +1,84 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <memory>
+
+class DoublyLinkedList {
+private:
+    struct Node {
+        std::string data;
+        std::shared_ptr<Node> next;
+        std::weak_ptr<Node> prev; // weak_ptr разрывает циклическую зависимость
+
+        explicit Node(const std::string& value) : data(value) {}
+    };
+
+    std::shared_ptr<Node> head;
+    std::shared_ptr<Node> tail;
+
+public:
+    DoublyLinkedList() = default;
+
+    // Итеративный деструктор для предотвращения переполнения стека (Stack Overflow)
+    // при удалении очень длинных списков
+    ~DoublyLinkedList() {
+        while (head) {
+            head = std::move(head->next);
+        }
+        tail.reset();
+    }
+
+    // Добавление элемента в конец списка
+    void push_back(const std::string& value) {
+        auto new_node = std::make_shared<Node>(value);
+        if (!head) {
+            head = new_node;
+            tail = new_node;
+        } else {
+            new_node->prev = tail;
+            tail->next = new_node;
+            tail = new_node;
+        }
+    }
+
+    // Вывод элементов в обратном порядке в переданный поток
+    void print_reverse(std::ostream& out) const {
+        auto current = tail;
+        while (current) {
+            out << current->data << '\n';
+            // Метод lock() безопасно преобразует weak_ptr в shared_ptr
+            current = current->prev.lock();
+        }
+    }
+};
+
+int main() {
+    const std::string input_path = "/users/staff/staroverov/lectures/images/10.txt";
+    const std::string output_path = "/10.tzt"; // Обратите внимание: для записи в корень '/' нужны права root
+
+    std::ifstream infile(input_path);
+    if (!infile.is_open()) {
+        std::cerr << "Ошибка: не удалось открыть входной файл " << input_path << '\n';
+        return 1;
+    }
+
+    DoublyLinkedList word_list;
+    std::string word;
+
+    // Оператор >> для std::string автоматически пропускает пробелы, табуляции и переносы строк
+    while (infile >> word) {
+        word_list.push_back(word);
+    }
+    infile.close();
+
+    std::ofstream outfile(output_path);
+    if (!outfile.is_open()) {
+        std::cerr << "Ошибка: не удалось открыть выходной файл " << output_path << '\n';
+        return 1;
+    }
+
+    word_list.print_reverse(outfile);
+    outfile.close();
+
+    return 0; 
+}
